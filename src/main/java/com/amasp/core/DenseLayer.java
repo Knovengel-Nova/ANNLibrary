@@ -15,25 +15,31 @@ public class DenseLayer implements Layer {
 
     private final ActivationFunction activationFunction;
 
+    private Matrix lastInput;
+    private Matrix lastZ;
+
+    private Matrix weightGradients;
+    private Matrix biasGradients;
+
     public DenseLayer(int inputSize,
                       int outputSize,
                       Matrix weights,
                       Matrix biases,
                       ActivationFunction activationFunction) {
         if(inputSize < 1 || outputSize < 1){
-            throw new IllegalArgumentException("inputSize or outputSize must be greater than 0");
+            throw new IllegalArgumentException("[Dense Layer]: inputSize or outputSize must be greater than 0");
         }
         if(weights == null || biases == null){
-            throw new IllegalArgumentException("weights or biases must not be null");
+            throw new IllegalArgumentException("[Dense Layer]: weights or biases must not be null");
         }
         if(weights.getRows() != outputSize || weights.getCols() != inputSize){
-            throw new IllegalArgumentException("weights dimensions imperfect");
+            throw new IllegalArgumentException("[Dense Layer]: weights dimensions imperfect");
         }
         if (biases.getRows() != outputSize || biases.getCols() != 1) {
-            throw new IllegalArgumentException("Invalid biases dimensions");
+            throw new IllegalArgumentException("[Dense Layer]: Invalid biases dimensions");
         }
         if(activationFunction == null){
-            throw new IllegalArgumentException("activationFunction must not be null");
+            throw new IllegalArgumentException("[Dense Layer]: activationFunction must not be null");
         }
         this.inputSize = inputSize;
         this.outputSize = outputSize;
@@ -56,25 +62,59 @@ public class DenseLayer implements Layer {
     @Override
     public Matrix forward(Matrix input) {
         if (input == null || input.getRows() != inputSize || input.getCols() != 1) {
-            throw new IllegalArgumentException("Invalid input dimensions");
+            throw new IllegalArgumentException("[Dense Layer]: Invalid input dimensions");
         }
-        Matrix z = MatrixOperations.add(
+
+        lastInput = input;
+
+        lastZ = MatrixOperations.add(
                 MatrixOperations.multiply(weights, input),
                 biases
         );
 
-        double result[][] = new double[z.getRows()][z.getCols()];
-        for(int i = 0; i < z.getRows(); i++){
-            for(int j = 0; j < z.getCols(); j++){
-                result[i][j] = activationFunction.activate(z.get(i, j));
-            }
+        Matrix z = lastZ;
+
+        double[][] result = new double[outputSize][1];
+
+        for(int i = 0; i < outputSize; i++){
+            result[i][0] = activationFunction.activate(lastZ.get(i, 0));
         }
+
         return new Matrix(result);
     }
 
     @Override
-    public Matrix backward(Matrix matrix) {
-        return null;
+    public Matrix backward(Matrix outputGradient) {
+        if(lastInput == null || lastZ == null){
+            throw new IllegalArgumentException("[Dense Layer]: Forward pass must be performed before backward pass");
+        }
+
+        if(outputGradient == null || outputGradient.getRows() != outputSize || outputGradient.getCols() != 1) {
+            throw new IllegalArgumentException("[Dense Layer]: Invalid gradient dimensions");
+        }
+
+        // dz = da * f'(z)
+        double[][] activationDerivatives = new double[outputSize][1];
+
+        for(int i = 0; i < outputSize; i++){
+            activationDerivatives[i][0] = activationFunction.derivative(lastZ.get(i, 0));
+        }
+
+        Matrix dZ = MatrixOperations.elementWiseMultiply(outputGradient, new Matrix(activationDerivatives));
+
+        // dW = dZ * transpose(lastIp)
+        weightGradients = MatrixOperations.multiply(dZ, MatrixOperations.transpose(lastInput));
+
+        // dB = dZ
+        biasGradients = dZ;
+
+        // dA_previous = transpose(W) * dz
+        return MatrixOperations.multiply(MatrixOperations.transpose(weights), dZ);
+    }
+
+    @Override
+    public void updateParameters(double learningRate) {
+
     }
 
     @Override
