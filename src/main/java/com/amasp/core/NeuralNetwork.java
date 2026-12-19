@@ -8,6 +8,10 @@ public class NeuralNetwork {
     private final List<Layer> layers;
 
     public NeuralNetwork(List<Layer> layers) {
+        if(layers == null || layers.isEmpty()){
+            throw new IllegalArgumentException("[NeuralNetwork]: layers cannot be null or empty]");
+        }
+
         for (int i = 0; i < layers.size() - 1; i++) {
             if (layers.get(i).getOutputSize() !=
                     layers.get(i + 1).getInputSize()) {
@@ -31,6 +35,28 @@ public class NeuralNetwork {
             output = layer.forward(output);
         }
         return output;
+    }
+
+    public Matrix backward(Matrix outputGradient){
+        if (outputGradient == null ||
+                outputGradient.getRows() != getOutputSize() ||
+                outputGradient.getCols() != 1) {
+            throw new IllegalArgumentException("Invalid output gradient");
+        }
+
+        Matrix gradient = outputGradient;
+
+        for (int i = layers.size() - 1; i >= 0; i--) {
+            gradient = layers.get(i).backward(gradient);
+        }
+
+        return gradient;
+    }
+
+    public void updateParameters(double learningRate) {
+        for (Layer layer : layers) {
+            layer.updateParameters(learningRate);
+        }
     }
 
     public int getLayerCount(){
